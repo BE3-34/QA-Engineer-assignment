@@ -1,0 +1,344 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "name": "OrangeHRM API Tests",
+    "description": "API validation suite for OrangeHRM Demo (https://opensource-demo.orangehrmlive.com).\n\nCovers authentication, employee CRUD, and leave management endpoints.\n\n**Setup:** Run the 'Login' request first — it stores the session cookie automatically for all subsequent requests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://opensource-demo.orangehrmlive.com",
+      "type": "string"
+    },
+    {
+      "key": "empNumber",
+      "value": "",
+      "type": "string",
+      "description": "Set automatically after Create Employee request"
+    }
+  ],
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "TC-API-001 | Login — Valid Credentials",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response contains token', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('data');",
+                  "    pm.expect(json.data).to.have.property('token');",
+                  "    pm.collectionVariables.set('authToken', json.data.token);",
+                  "});",
+                  "",
+                  "pm.test('Response time < 3000ms', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(3000);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"Admin\",\n  \"password\": \"admin123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/web/index.php/api/v2/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["web", "index.php", "api", "v2", "auth", "login"]
+            },
+            "description": "Authenticates with valid credentials. Stores the returned JWT token as `authToken` collection variable for use in all subsequent requests."
+          }
+        },
+        {
+          "name": "TC-API-002 | Login — Invalid Credentials",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 401 Unauthorized', () => {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test('Error message present', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('error');",
+                  "});",
+                  "",
+                  "pm.test('No token in response', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.not.have.nested.property('data.token');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"Admin\",\n  \"password\": \"wrongpassword\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/web/index.php/api/v2/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["web", "index.php", "api", "v2", "auth", "login"]
+            },
+            "description": "Verifies that invalid credentials return a 401 with no token."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Employee Management",
+      "item": [
+        {
+          "name": "TC-API-003 | GET Employee List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has data array', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('data');",
+                  "    pm.expect(json.data).to.be.an('array');",
+                  "});",
+                  "",
+                  "pm.test('Each employee has required fields', () => {",
+                  "    const json = pm.response.json();",
+                  "    if (json.data.length > 0) {",
+                  "        const emp = json.data[0];",
+                  "        pm.expect(emp).to.have.property('empNumber');",
+                  "        pm.expect(emp).to.have.property('firstName');",
+                  "        pm.expect(emp).to.have.property('lastName');",
+                  "    }",
+                  "});",
+                  "",
+                  "pm.test('Response has meta.total', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('meta');",
+                  "    pm.expect(json.meta).to.have.property('total');",
+                  "    pm.expect(json.meta.total).to.be.a('number');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/web/index.php/api/v2/pim/employees?limit=10&offset=0",
+              "host": ["{{baseUrl}}"],
+              "path": ["web", "index.php", "api", "v2", "pim", "employees"],
+              "query": [
+                { "key": "limit", "value": "10" },
+                { "key": "offset", "value": "0" }
+              ]
+            },
+            "description": "Retrieves paginated employee list. Validates response shape, required fields, and pagination metadata."
+          }
+        },
+        {
+          "name": "TC-API-004 | POST Create Employee",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Created employee data returned', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.data).to.have.property('empNumber');",
+                  "    pm.expect(json.data.firstName).to.eql('APITest');",
+                  "    pm.expect(json.data.lastName).to.eql('User');",
+                  "    // Save empNumber for cleanup / further tests",
+                  "    pm.collectionVariables.set('empNumber', json.data.empNumber);",
+                  "});",
+                  "",
+                  "pm.test('Employee ID is numeric string', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.data.employeeId).to.match(/^\\d+$/);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{authToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"APITest\",\n  \"middleName\": \"\",\n  \"lastName\": \"User\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/web/index.php/api/v2/pim/employees",
+              "host": ["{{baseUrl}}"],
+              "path": ["web", "index.php", "api", "v2", "pim", "employees"]
+            },
+            "description": "Creates a new employee via POST. Validates response payload and stores empNumber for downstream tests."
+          }
+        },
+        {
+          "name": "TC-API-005 | GET Single Employee by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Correct employee returned', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.data.empNumber.toString()).to.eql(pm.collectionVariables.get('empNumber').toString());",
+                  "});",
+                  "",
+                  "pm.test('Employee object has all required fields', () => {",
+                  "    const json = pm.response.json();",
+                  "    ['empNumber', 'firstName', 'lastName', 'employeeId'].forEach(field => {",
+                  "        pm.expect(json.data).to.have.property(field);",
+                  "    });",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/web/index.php/api/v2/pim/employees/{{empNumber}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["web", "index.php", "api", "v2", "pim", "employees", "{{empNumber}}"]
+            },
+            "description": "Fetches the employee created in TC-API-004 by empNumber. Uses the stored collection variable."
+          }
+        },
+        {
+          "name": "TC-API-006 | GET Employee — Invalid ID (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 404 Not Found', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Error payload returned', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('error');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/web/index.php/api/v2/pim/employees/999999",
+              "host": ["{{baseUrl}}"],
+              "path": ["web", "index.php", "api", "v2", "pim", "employees", "999999"]
+            },
+            "description": "Tests that fetching a non-existent employee returns a 404 with an error payload."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Leave Management",
+      "item": [
+        {
+          "name": "TC-API-007 | GET Leave Types",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Leave types array returned', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.data).to.be.an('array');",
+                  "    pm.expect(json.data.length).to.be.greaterThan(0);",
+                  "});",
+                  "",
+                  "pm.test('Each leave type has id and name', () => {",
+                  "    const json = pm.response.json();",
+                  "    json.data.forEach(lt => {",
+                  "        pm.expect(lt).to.have.property('id');",
+                  "        pm.expect(lt).to.have.property('name');",
+                  "    });",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/web/index.php/api/v2/leave/leave-types?limit=50&offset=0",
+              "host": ["{{baseUrl}}"],
+              "path": ["web", "index.php", "api", "v2", "leave", "leave-types"],
+              "query": [
+                { "key": "limit", "value": "50" },
+                { "key": "offset", "value": "0" }
+              ]
+            },
+            "description": "Retrieves all available leave types. Validates array structure and presence of required fields."
+          }
+        }
+      ]
+    }
+  ]
+}
